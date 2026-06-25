@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ job.title or 'Job' }} — ApplyPilot</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1><a href="/">ApplyPilot</a></h1>
+    </div>
+    <nav><a href="/">← Dashboard</a></nav>
+  </header>
+
+  <main class="container job-detail">
+    <header class="job-header">
+      <div>
+        <h2>{{ job.title or 'Untitled role' }}</h2>
+        <p class="job-meta">
+          {% if job.site %}<span class="pill">{{ job.site }}</span>{% endif %}
+          {% if job.location %}<span>{{ job.location }}</span>{% endif %}
+          {% if job.salary %}<span>{{ job.salary }}</span>{% endif %}
+        </p>
+      </div>
+      {% if job.fit_score %}
+      <div class="score-badge score-{{ 'high' if job.fit_score >= 7 else 'mid' if job.fit_score >= 5 else 'low' }}">
+        {{ job.fit_score }}/10
+      </div>
+      {% endif %}
+    </header>
+
+    {% if job.score_reasoning %}
+    <section class="panel">
+      <h3>Fit reasoning</h3>
+      <p class="prose">{{ job.score_reasoning }}</p>
+    </section>
+    {% endif %}
+
+    <section class="panel actions">
+      {% if job.application_url %}
+      <a href="{{ job.application_url }}" target="_blank" rel="noopener" class="btn primary">Open application</a>
+      {% endif %}
+      {% if job.url %}
+      <a href="{{ job.url }}" target="_blank" rel="noopener" class="btn">View listing</a>
+      {% endif %}
+      {% if job.tailored_resume_path %}
+      <a href="/api/jobs/{{ job.job_path }}/resume" class="btn" download>Download resume</a>
+      {% endif %}
+      {% if job.cover_letter_path %}
+      <a href="/api/jobs/{{ job.job_path }}/cover" class="btn" download>Download cover letter</a>
+      {% endif %}
+    </section>
+
+    {% if job.tailored_resume_text %}
+    <section class="panel">
+      <h3>Tailored resume</h3>
+      <pre class="doc-preview">{{ job.tailored_resume_text }}</pre>
+    </section>
+    {% endif %}
+
+    {% if job.cover_letter_text %}
+    <section class="panel">
+      <h3>Cover letter</h3>
+      <pre class="doc-preview">{{ job.cover_letter_text }}</pre>
+    </section>
+    {% endif %}
+
+    {% if job.full_description %}
+    <section class="panel">
+      <h3>Job description</h3>
+      <pre class="doc-preview prose">{{ job.full_description }}</pre>
+    </section>
+    {% elif job.description %}
+    <section class="panel">
+      <h3>Job description</h3>
+      <pre class="doc-preview prose">{{ job.description }}</pre>
+    </section>
+    {% endif %}
+  </main>
+</body>
+</html>

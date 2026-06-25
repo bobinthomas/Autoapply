@@ -323,6 +323,14 @@ def get_stats(conn: sqlite3.Connection | None = None) -> dict:
         "AND application_url IS NOT NULL"
     ).fetchone()[0]
 
+    stats["high_fit"] = conn.execute(
+        "SELECT COUNT(*) FROM jobs WHERE fit_score >= 7"
+    ).fetchone()[0]
+
+    stats["score_errors"] = conn.execute(
+        "SELECT COUNT(*) FROM jobs WHERE fit_score = 0 AND score_reasoning LIKE '%LLM error%'"
+    ).fetchone()[0]
+
     return stats
 
 

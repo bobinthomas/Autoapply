@@ -27,6 +27,9 @@ from applypilot.database import init_db, get_connection, get_stats
 log = logging.getLogger(__name__)
 console = Console()
 
+# Optional web UI overrides for discover sub-steps (cleared after each run)
+_discover_override: dict | None = None
+
 
 # ---------------------------------------------------------------------------
 # Stage definitions
@@ -61,9 +64,21 @@ _UPSTREAM: dict[str, str | None] = {
 
 def _run_discover(workers: int = 1) -> dict:
     """Stage: Job discovery — JobSpy, Workday, and smart-extract scrapers."""
+    from applypilot import stage_progress
+    from applypilot.config import load_search_config
+
+    stage_progress.set_stage("discover")
+    discover_cfg = load_search_config().get("discover", {})
+    global _discover_override
+    if _discover_override:
+        discover_cfg = {**discover_cfg, **_discover_override}
+    skip_workday = discover_cfg.get("skip_workday", False)
+    skip_smartextract = discover_cfg.get("skip_smartextract", False)
+
     stats: dict = {"jobspy": None, "workday": None, "smartextract": None}
 
     # JobSpy
+    stage_progress.set_detail("JobSpy: searching Indeed, LinkedIn, Glassdoor…")
     console.print("  [cyan]JobSpy full crawl...[/cyan]")
     try:
         from applypilot.discovery.jobspy import run_discovery
@@ -75,27 +90,40 @@ def _run_discover(workers: int = 1) -> dict:
         stats["jobspy"] = f"error: {e}"
 
     # Workday corporate scraper
-    console.print("  [cyan]Workday corporate scraper...[/cyan]")
-    try:
-        from applypilot.discovery.workday import run_workday_discovery
-        run_workday_discovery(workers=workers)
-        stats["workday"] = "ok"
-    except Exception as e:
-        log.error("Workday scraper failed: %s", e)
-        console.print(f"  [red]Workday error:[/red] {e}")
-        stats["workday"] = f"error: {e}"
+    if skip_workday:
+        stage_progress.set_detail("Workday: skipped (discover.skip_workday in searches.yaml)")
+        console.print("  [dim]Workday scraper skipped (discover.skip_workday)[/dim]")
+        stats["workday"] = "skipped"
+    else:
+        stage_progress.set_detail("Workday: crawling employer portals (can take 30–60+ min)…")
+        console.print("  [cyan]Workday corporate scraper...[/cyan]")
+        try:
+            from applypilot.discovery.workday import run_workday_discovery
+            run_workday_discovery(workers=workers)
+            stats["workday"] = "ok"
+        except Exception as e:
+            log.error("Workday scraper failed: %s", e)
+            console.print(f"  [red]Workday error:[/red] {e}")
+            stats["workday"] = f"error: {e}"
 
     # Smart extract
-    console.print("  [cyan]Smart extract (AI-powered scraping)...[/cyan]")
-    try:
-        from applypilot.discovery.smartextract import run_smart_extract
-        run_smart_extract(workers=workers)
-        stats["smartextract"] = "ok"
-    except Exception as e:
-        log.error("Smart extract failed: %s", e)
-        console.print(f"  [red]Smart extract error:[/red] {e}")
-        stats["smartextract"] = f"error: {e}"
+    if skip_smartextract:
+        stage_progress.set_detail("Smart extract: skipped")
+        console.print("  [dim]Smart extract skipped (discover.skip_smartextract)[/dim]")
+        stats["smartextract"] = "skipped"
+    else:
+        stage_progress.set_detail("Smart extract: AI-powered career site scraping…")
+        console.print("  [cyan]Smart extract (AI-powered scraping)...[/cyan]")
+        try:
+            from applypilot.discovery.smartextract import run_smart_extract
+            run_smart_extract(workers=workers)
+            stats["smartextract"] = "ok"
+        except Exception as e:
+            log.error("Smart extract failed: %s", e)
+            console.print(f"  [red]Smart extract error:[/red] {e}")
+            stats["smartextract"] = f"error: {e}"
 
+    stage_progress.set_detail("")
     return stats
 
 
@@ -347,6 +375,9 @@ def _run_sequential(ordered: list[str], min_score: int, workers: int = 1,
                 kwargs["validation_mode"] = validation_mode
             if name in ("discover", "enrich"):
                 kwargs["workers"] = workers
+            from applypilot import stage_progress
+            stage_progress.set_stage(name)
+            stage_progress.set_detail(f"Running {name}…")
             result = runner(**kwargs)
             elapsed = time.time() - t0
 
@@ -372,6 +403,7 @@ def _run_sequential(ordered: list[str], min_score: int, workers: int = 1,
             errors[name] = status
 
         console.print(f"\n  Stage '{name}' completed in {elapsed:.1f}s — {status}")
+        stage_progress.mark_complete(name)
 
     total_elapsed = time.time() - pipeline_start
     return {"stages": results, "errors": errors, "elapsed": total_elapsed}
@@ -448,6 +480,7 @@ def run_pipeline(
     stream: bool = False,
     workers: int = 1,
     validation_mode: str = "normal",
+    discover_override: dict | None = None,
 ) -> dict:
     """Run pipeline stages.
 
@@ -466,7 +499,27 @@ def run_pipeline(
     ensure_dirs()
     init_db()
 
-    # Resolve stages
+    global _discover_override
+    _discover_override = discover_override
+    from applypilot import stage_progress
+    stage_progress.clear()
+
+    try:
+        return _run_pipeline_impl(
+            stages, min_score, dry_run, stream, workers, validation_mode
+        )
+    finally:
+        _discover_override = None
+
+
+def _run_pipeline_impl(
+    stages: list[str] | None,
+    min_score: int,
+    dry_run: bool,
+    stream: bool,
+    workers: int,
+    validation_mode: str,
+) -> dict:
     if stages is None:
         stages = ["all"]
     ordered = _resolve_stages(stages)
@@ -494,6 +547,9 @@ def run_pipeline(
             console.print(f"    {name:<12s}  {meta['desc']}")
         console.print(f"\n  No changes made.")
         return {"stages": [], "errors": {}, "elapsed": 0.0}
+
+    from applypilot import stage_progress
+    stage_progress.set_planned_stages(ordered)
 
     # Execute
     if stream:

@@ -136,11 +136,17 @@ def run_scoring(limit: int = 0, rescore: bool = False) -> dict:
     completed = 0
     errors = 0
     results: list[dict] = []
+    total = len(jobs)
+
+    from applypilot import stage_progress
+    stage_progress.set_score_progress(0, total)
 
     for job in jobs:
         result = score_job(resume_text, job)
         result["url"] = job["url"]
         completed += 1
+        stage_progress.set_score_progress(completed, total)
+        stage_progress.set_detail(f"Scoring: {completed}/{total} — {job.get('title', '?')[:50]}")
 
         if result["score"] == 0:
             errors += 1

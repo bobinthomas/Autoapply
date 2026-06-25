@@ -333,6 +333,32 @@ def dashboard() -> None:
 
 
 @app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind address (default: localhost only)."),
+    port: int = typer.Option(8080, "--port", "-p", help="HTTP port."),
+    reload: bool = typer.Option(False, "--reload", help="Auto-reload on code changes (dev)."),
+) -> None:
+    """Start the internal web dashboard (discovery through cover letters)."""
+    try:
+        import fastapi  # noqa: F401
+        import uvicorn  # noqa: F401
+    except ImportError:
+        console.print(
+            "[red]Web UI dependencies not installed.[/red]\n"
+            "Run: [bold]pip install -e \".[web]\"[/bold]"
+        )
+        raise typer.Exit(code=1)
+
+    from applypilot.web.server import run_server
+
+    console.print(f"\n[bold green]ApplyPilot web UI[/bold green]")
+    console.print(f"  http://{host}:{port}")
+    console.print(f"  Data: ~/.applypilot/")
+    console.print(f"  [dim]Ctrl+C to stop[/dim]\n")
+    run_server(host=host, port=port, reload=reload)
+
+
+@app.command()
 def doctor() -> None:
     """Check your setup and diagnose missing requirements."""
     import shutil

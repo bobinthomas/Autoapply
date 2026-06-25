@@ -519,6 +519,10 @@ def run_workday_discovery(employers: dict | None = None, workers: int = 1) -> di
     grand_found = 0
 
     for i, query in enumerate(queries, 1):
+        from applypilot import stage_progress
+        stage_progress.set_detail(
+            f"Workday: query {i}/{len(queries)} \"{query}\" × {len(employers)} employers…"
+        )
         log.info("Query %d/%d: \"%s\"", i, len(queries), query)
         result = scrape_employers(
             search_text=query,

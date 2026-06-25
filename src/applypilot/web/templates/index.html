@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ApplyPilot</title>
+  <link rel="stylesheet" href="/static/app.css?v=2">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>ApplyPilot</h1>
+      <span class="tag">internal</span>
+    </div>
+    <nav>
+      <a href="/" class="active">Dashboard</a>
+    </nav>
+    <div class="meta">v{{ version }}</div>
+  </header>
+
+  <main class="container">
+    <section id="setup-banner" class="banner hidden"></section>
+    <section id="score-error-banner" class="banner hidden"></section>
+
+    <section class="stats-grid" id="stats-grid">
+      <div class="stat-card"><span class="label">Total jobs</span><span class="value" id="stat-total">—</span></div>
+      <div class="stat-card"><span class="label">Enriched</span><span class="value" id="stat-enriched">—</span></div>
+      <div class="stat-card"><span class="label">High fit (7+)</span><span class="value" id="stat-high-fit">—</span></div>
+      <div class="stat-card highlight"><span class="label">Ready to apply</span><span class="value" id="stat-ready">—</span></div>
+      <div class="stat-card"><span class="label">Tailored</span><span class="value" id="stat-tailored">—</span></div>
+      <div class="stat-card"><span class="label">Cover letters</span><span class="value" id="stat-cover">—</span></div>
+    </section>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <section class="panel resume-panel">
+          <h2>Resume</h2>
+          <p class="hint">Upload your master resume (.txt, .pdf, or .docx). Plain text powers AI scoring and tailoring.</p>
+
+          <div id="resume-status" class="resume-status">
+            <span class="resume-badge" id="resume-txt-badge">resume.txt —</span>
+            <span class="resume-badge" id="resume-pdf-badge">resume.pdf —</span>
+          </div>
+
+          <form id="resume-form" class="upload-form">
+            <label class="upload-zone" id="upload-zone" for="resume-file">
+              <input type="file" id="resume-file" name="file" accept=".txt,.pdf,.docx,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+              <span class="upload-icon">↑</span>
+              <span class="upload-label">Drop file here or click to browse</span>
+              <span class="upload-hint">.txt, .pdf, or .docx · max 5 MB</span>
+            </label>
+            <div id="resume-filename" class="resume-filename hidden"></div>
+            <button type="submit" id="resume-upload-btn" class="btn primary" disabled>Upload resume</button>
+          </form>
+
+          <div id="resume-message" class="resume-message hidden"></div>
+          <pre id="resume-preview" class="resume-preview hidden"></pre>
+          <div id="resume-downloads" class="resume-downloads hidden">
+            <a href="/api/resume/download?kind=txt" class="btn btn-sm" id="dl-txt">Download .txt</a>
+            <a href="/api/resume/download?kind=pdf" class="btn btn-sm" id="dl-pdf">Download .pdf</a>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Run pipeline</h2>
+        <p class="hint">Discovery through cover letters — apply manually with generated materials.</p>
+
+        <form id="pipeline-form">
+          <fieldset>
+            <legend>Stages</legend>
+            {% for stage in stages %}
+            <label class="checkbox">
+              <input type="checkbox" name="stages" value="{{ stage }}" checked>
+              {{ stage }}
+            </label>
+            {% endfor %}
+          </fieldset>
+
+          <label>Min score <input type="number" name="min_score" value="7" min="1" max="10"></label>
+          <label>Workers <input type="number" name="workers" value="1" min="1" max="8"></label>
+          <label>Validation
+            <select name="validation">
+              <option value="normal" selected>normal</option>
+              <option value="lenient">lenient</option>
+              <option value="strict">strict</option>
+            </select>
+          </label>
+          <label class="checkbox">
+            <input type="checkbox" name="stream"> Streaming mode (concurrent stages)
+          </label>
+          <label class="checkbox">
+            <input type="checkbox" name="skip_workday" checked> Skip Workday (much faster — use JobSpy boards)
+          </label>
+          <label class="checkbox">
+            <input type="checkbox" name="skip_smartextract"> Skip smart extract
+          </label>
+
+          <button type="submit" id="run-btn" class="btn primary">Run pipeline</button>
+        </form>
+
+        <div id="pipeline-status" class="pipeline-status hidden">
+          <h3>Pipeline progress</h3>
+          <div class="progress-bar-track"><div id="pipeline-progress-bar" class="progress-bar-fill"></div></div>
+          <div id="pipeline-stepper" class="pipeline-stepper"></div>
+          <div id="pipeline-message"></div>
+          <div id="pipeline-detail" class="pipeline-detail hidden"></div>
+          <ul id="pipeline-stages"></ul>
+        </div>
+        </section>
+      </aside>
+
+      <section class="panel jobs-panel">
+        <div class="panel-header">
+          <h2>Jobs</h2>
+          <div class="filters">
+            <input type="search" id="search-q" placeholder="Search title, location…">
+            <select id="filter-score">
+              <option value="" selected>All scores</option>
+              <option value="9">9+</option>
+              <option value="8">8+</option>
+              <option value="7">7+</option>
+              <option value="5">5+</option>
+              <option value="1">1+</option>
+            </select>
+            <label class="checkbox compact">
+              <input type="checkbox" id="filter-ready"> Ready only
+            </label>
+            <button type="button" id="refresh-jobs" class="btn">Refresh</button>
+          </div>
+        </div>
+        <div id="jobs-list" class="jobs-list"></div>
+        <p id="jobs-empty" class="empty hidden">No jobs match your filters.</p>
+        <p id="jobs-count" class="jobs-count hidden"></p>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/app.js?v=6"></script>
+</body>
+</html>
